@@ -10,7 +10,7 @@ import base64, pathlib, shutil, sys
 
 HERE = pathlib.Path(__file__).parent
 APPS = HERE / "apps"
-OUT = HERE / "교육 웹앱10.html"
+OUT = HERE / "index.html"
 APPS.mkdir(exist_ok=True)
 
 args = sys.argv[1:]
