@@ -22,6 +22,20 @@ const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'shares.json');
 const QUIZ_APP = path.join(ROOT, 'apps', '01.html');
+// Vercel 등은 코드에 경로가 그대로 적힌 파일만 함수에 함께 묶음 → 웹앱 10종을 모두 적어 둠 (빠지면 02~10이 not found)
+const BUNDLED_FILES = [
+  path.join(ROOT, 'index.html'),
+  path.join(ROOT, 'apps', '01.html'),
+  path.join(ROOT, 'apps', '02.html'),
+  path.join(ROOT, 'apps', '03.html'),
+  path.join(ROOT, 'apps', '04.html'),
+  path.join(ROOT, 'apps', '05.html'),
+  path.join(ROOT, 'apps', '06.html'),
+  path.join(ROOT, 'apps', '07.html'),
+  path.join(ROOT, 'apps', '08.html'),
+  path.join(ROOT, 'apps', '09.html'),
+  path.join(ROOT, 'apps', '10.html'),
+];
 
 const MAX_CODE = 2 * 1024 * 1024;      // 공유 퀴즈 코드 최대 2MB
 const MAX_BODY = 12 * 1024 * 1024;     // 학습용 HTML 공유(최대 10MB) 포함
