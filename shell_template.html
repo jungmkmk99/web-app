@@ -554,7 +554,7 @@
     </div>
     <div class="keys" id="setKeys" aria-label="입력된 키"></div>
     <label class="sw"><input type="checkbox" id="setRemember"> 이 브라우저에 키 저장 (새로고침 후에도 유지)</label>
-    <p class="note"><b>텍스트 생성은 Claude, 이미지 생성(03 카드 앞면 그림)은 OpenAI</b>를 씁니다. 여기서 정한 키·모델이 10개 웹앱 모두에 적용되고, 각 웹앱의 AI SETTING 칸은 숨겨집니다. 키는 이 기기의 브라우저에만 저장되고 선택한 제공자 API로만 전송됩니다. 공용 PC에서는 저장을 끄세요. <b>연결 확인</b>으로 키와 모델을 확인하고, 모델 이름을 눌러 고를 수 있습니다.</p>
+    <p class="note"><b>텍스트 생성은 Claude, 이미지 생성(03 카드 앞면 그림)은 OpenAI</b>를 씁니다. 여기서 정한 키·모델이 10개 웹앱 모두에 적용됩니다. 각 웹앱의 AI SETTING 칸에서 키를 바꿔도 여기에 저장되어 다른 웹앱에 함께 적용됩니다. 키는 이 기기의 브라우저에만 저장되고 선택한 제공자 API로만 전송됩니다. 공용 PC에서는 저장을 끄세요. <b>연결 확인</b>으로 키와 모델을 확인하고, 모델 이름을 눌러 고를 수 있습니다.</p>
     <div class="foot">
       <button type="button" class="pill sm" id="setForget">저장된 키 삭제</button>
       <button type="submit" class="pill pill-dark sm" id="setDone" style="padding:10px 22px">적용</button>
@@ -798,8 +798,9 @@ function bridgeCourse(f){
 
 
 /* ---------- 설정: AI 제공자·키·모델을 통합 화면에서 한 번에 정하고 모든 웹앱에 적용 ----------
-   각 웹앱의 AI SETTING 칸([data-collapse="ai"] 블록, 02는 AI 설정 탭)은 통합 화면 안에서 숨기고,
-   그 입력칸에 값을 채워 각 앱이 원래 코드대로 키·모델을 쓰게 함. */
+   각 웹앱의 AI SETTING 칸([data-collapse="ai"] 블록, 02는 AI 설정 탭)은 그대로 보이게 두고,
+   그 입력칸에 값을 채워 각 앱이 원래 코드대로 키·모델을 쓰게 함.
+   웹앱 안에서 키·모델을 고치면 통합 설정에 저장하고 다른 웹앱에도 채움 (syncFrom). */
 const AI_KEY = 'edu10-ai', PROVS = {claude:'Claude', openai:'OpenAI', gemini:'Gemini'};
 const TEXT_PROV = 'claude', IMG_PROV = 'openai', IMG_MODEL_DEFAULT = 'gpt-image-2.6';
 function loadAI(){
@@ -836,8 +837,40 @@ function harvestAI(doc){
   if (got){ delete AI.fresh; saveAISettings(); }
   return got;
 }
+// 웹앱 안의 AI SETTING 칸에서 직접 고친 값을 통합 설정으로 가져와 다른 웹앱에도 적용
+let applyingAI = false;
+function syncFrom(doc){
+  if (applyingAI) return;
+  const r = doc.querySelector('input[name="provider"]:checked');
+  const keyEl = doc.getElementById('apiKey');
+  if (r && keyEl){
+    AI.keys[r.value] = keyEl.value.trim();
+    const m = doc.getElementById('model')?.value.trim();
+    if (m && r.value !== IMG_PROV) AI.models[r.value] = m;
+    const im = doc.getElementById('imgModel')?.value.trim(); if (im) AI.imgModel = im;
+    const rem = doc.getElementById('rememberKey'); if (rem) AI.remember = rem.checked;
+  }
+  for (const p of Object.keys(PROVS)){
+    const k = doc.querySelector(`input[data-key="${p}"]`);
+    if (k){ AI.keys[p] = k.value.trim(); const m = doc.querySelector(`input[data-model="${p}"]`)?.value.trim(); if (m) AI.models[p] = m; }
+  }
+  saveAISettings();
+  for (const f of Object.values(frames)) { try { if (f.contentDocument !== doc) applyAI(f.contentDocument); } catch {} }
+}
+function watchAI(doc){
+  if (doc.__edu10AI) return; doc.__edu10AI = true;
+  const sel = '#apiKey, #model, #imgModel, #rememberKey, input[data-key], input[data-model]';
+  const on = e => { if (e.target.matches && e.target.matches(sel)) syncFrom(doc); };
+  doc.addEventListener('change', on, true);
+  doc.addEventListener('input', on, true);
+}
 function applyAI(doc){
   if (!doc) return;
+  applyingAI = true;
+  try { applyAIInner(doc); } finally { applyingAI = false; }
+  watchAI(doc);
+}
+function applyAIInner(doc){
   if (AI.fresh) harvestAI(doc);
   // 일반형 (01, 03~10): 제공자 라디오 + #apiKey + #model + #rememberKey
   const radios = doc.querySelectorAll('input[name="provider"]');
@@ -854,8 +887,6 @@ function applyAI(doc){
     }
     const im = doc.getElementById('imgModel');      // 03 카드 앞면 이미지 모델
     if (im && AI.imgModel) setVal(im, AI.imgModel);
-    const blk = doc.querySelector('[data-collapse="ai"]')?.parentElement;
-    if (blk) blk.hidden = true, blk.style.display = 'none';
     return;
   }
   // 02 실시간 투표·퀴즈: 제공자 카드 ([data-key] / [data-model] / ai-use 버튼) + AI 설정 탭
@@ -868,8 +899,6 @@ function applyAI(doc){
     if (use && use.getAttribute('aria-pressed') !== 'true') use.click();
     const sw = doc.getElementById('keySaveSwitch');
     if (sw && (sw.getAttribute('aria-checked') === 'true') !== !!AI.remember) sw.click();
-    const tab = doc.querySelector('[data-tab="ai"]');
-    if (tab){ tab.hidden = true; tab.style.display = 'none'; }
   }
 }
 function applyAIAll(){ for (const f of Object.values(frames)) { try { applyAI(f.contentDocument); } catch {} } }
