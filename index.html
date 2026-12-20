@@ -427,7 +427,7 @@
     <header class="top">
       <button class="pill icon-btn" id="btnMenu" aria-label="메뉴 열기">☰</button>
       <div class="crumb" id="crumb">홈</div>
-      <button class="pill btn-set" id="btnSet" title="AI 제공자·API 키·모델 (모든 웹앱에 적용)" aria-haspopup="dialog">⚙ 설정</button>
+      <button class="pill btn-set" id="btnSet" title="AI 제공자·API 키·모델 · Google Maps 키 (모든 웹앱에 적용)" aria-haspopup="dialog">⚙ 설정</button>
       <button class="pill icon-btn" id="btnReload" title="현재 웹앱 새로고침" aria-label="새로고침">↻</button>
       <button class="pill icon-btn" id="btnPop" title="새 창에서 열기" aria-label="새 창에서 열기">↗</button>
       <button class="pill icon-btn" id="btnFull" title="전체 화면" aria-label="전체 화면">⛶</button>
@@ -562,6 +562,14 @@
       <div class="picks" id="setPicks"></div>
     </div>
     <div class="keys" id="setKeys" aria-label="입력된 키"></div>
+    <div>
+      <label class="lb" for="setMapKey">🗺 Google Maps API 키 <small>(08 인터랙티브 타임라인 지도 보기용 · 선택)</small></label>
+      <div class="row">
+        <input class="fld" id="setMapKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+        <button type="button" class="pill sm" id="setMapEye">보기</button>
+      </div>
+      <p class="note" style="margin-top:6px">Google Cloud 콘솔에서 <b>Maps JavaScript API</b>(장소 이름으로 좌표 찾기는 <b>Geocoding API</b>도)를 켠 키를 넣으세요. 08 웹앱에서 지도를 이미 연 뒤 키를 바꾸면 ↻ 새로고침해야 새 키가 적용됩니다.</p>
+    </div>
     <label class="sw"><input type="checkbox" id="setRemember"> 이 브라우저에 키 저장 (새로고침 후에도 유지)</label>
     <p class="note"><b>텍스트 생성은 Claude, 이미지 생성(03 카드 앞면 그림)은 OpenAI</b>를 씁니다. 여기서 정한 키·모델이 10개 웹앱 모두에 적용됩니다. 각 웹앱의 AI SETTING 칸에서 키를 바꿔도 여기에 저장되어 다른 웹앱에 함께 적용됩니다. 키는 이 기기의 브라우저에만 저장되고 선택한 제공자 API로만 전송됩니다. 공용 PC에서는 저장을 끄세요. <b>연결 확인</b>으로 키와 모델을 확인하고, 모델 이름을 눌러 고를 수 있습니다.</p>
     <div class="foot">
@@ -586,6 +594,7 @@ const APPS = [
 ];
 
 /* ---------- 버전 (수정할 때마다 올리고 아래에 한 줄 기록) ----------
+   v1.6.0  ⚙ 설정에 Google Maps API 키 입력란 추가 → 08 인터랙티브 타임라인 지도 보기에 적용
    v1.5.1  홈 APP BOARD 문구: 텍스트 Claude · 이미지 OpenAI
    v1.5.0  ⚙ 설정: 텍스트 생성은 Claude, 이미지 생성은 OpenAI로 고정(탭 = 용도별 키·모델)
    v1.4.0  03 카드 앞면 AI 이미지(GPT Image) 생성 체크
@@ -593,7 +602,7 @@ const APPS = [
    v1.2.0  웹앱 히스토리 하단 9열 통일 · 우측 상단 ⚙ 설정(AI 일괄 적용) · 대학·학과·교수명 공유
    v1.1.0  Node 서버(server.js): 01 퀴즈 짧은 공유 링크(/s/아이디) · 학생 결과 자동 제출
    v1.0.0  웹앱 10종 통합 · 대문 슬라이드 · 푸터 */
-const SHELL_VERSION = 'v1.5.1';
+const SHELL_VERSION = 'v1.6.0';
 document.querySelectorAll('[data-ver]').forEach(e => e.textContent = SHELL_VERSION);
 const $ = s => document.querySelector(s);
 const nav = $('#nav'), grid = $('#grid'), stage = $('#stage'), home = $('#home'), loading = $('#loading'), crumb = $('#crumb');
@@ -843,6 +852,8 @@ function harvestAI(doc){
     const k = doc.querySelector(`input[data-key="${p}"]`)?.value.trim();
     if (k){ AI.keys[p] = k; got = true; const m = doc.querySelector(`input[data-model="${p}"]`)?.value.trim(); if (m) AI.models[p] = m; }
   }
+  const mk = doc.getElementById('mapKey')?.value.trim();   // 08 타임라인의 Google Maps 키
+  if (mk && !AI.gmaps){ AI.gmaps = mk; got = true; }
   if (got){ delete AI.fresh; saveAISettings(); }
   return got;
 }
@@ -863,12 +874,13 @@ function syncFrom(doc){
     const k = doc.querySelector(`input[data-key="${p}"]`);
     if (k){ AI.keys[p] = k.value.trim(); const m = doc.querySelector(`input[data-model="${p}"]`)?.value.trim(); if (m) AI.models[p] = m; }
   }
+  const mk = doc.getElementById('mapKey'); if (mk) AI.gmaps = mk.value.trim();
   saveAISettings();
   for (const f of Object.values(frames)) { try { if (f.contentDocument !== doc) applyAI(f.contentDocument); } catch {} }
 }
 function watchAI(doc){
   if (doc.__edu10AI) return; doc.__edu10AI = true;
-  const sel = '#apiKey, #model, #imgModel, #rememberKey, input[data-key], input[data-model]';
+  const sel = '#apiKey, #model, #imgModel, #rememberKey, #mapKey, input[data-key], input[data-model]';
   const on = e => { if (e.target.matches && e.target.matches(sel)) syncFrom(doc); };
   doc.addEventListener('change', on, true);
   doc.addEventListener('input', on, true);
@@ -896,6 +908,12 @@ function applyAIInner(doc){
     }
     const im = doc.getElementById('imgModel');      // 03 카드 앞면 이미지 모델
     if (im && AI.imgModel) setVal(im, AI.imgModel);
+    const mk = doc.getElementById('mapKey');        // 08 타임라인 지도 보기용 Google Maps 키
+    if (mk && (AI.gmaps || '') !== mk.value.trim()){
+      setVal(mk, AI.gmaps || '');                   // 앱이 input 이벤트로 자기 keys.gmaps에 저장
+      const w = doc.defaultView;
+      try { if (w.eval("typeof view === 'function' && view() === 'map'")) w.renderTrack(); } catch {}
+    }
     return;
   }
   // 02 실시간 투표·퀴즈: 제공자 카드 ([data-key] / [data-model] / ai-use 버튼) + AI 설정 탭
@@ -924,6 +942,7 @@ function renderSet(){
   $('#setModel').placeholder = img ? IMG_MODEL_DEFAULT : '';
   $('#setModel').value = (img ? AI.imgModel : AI.models[setProv]) || '';
   $('#setRemember').checked = !!AI.remember;
+  $('#setMapKey').value = AI.gmaps || '';
   renderKeys();
 }
 function renderKeys(){
@@ -970,10 +989,12 @@ $('#setPicks').onclick = e => {
   setMsg(`모델 "${b.dataset.pick}" 선택됨 · 적용을 누르면 모든 웹앱에 반영됩니다.`, 'msg-ok');
 };
 $('#setRemember').onchange = e => { AI.remember = e.target.checked; };
+$('#setMapKey').oninput = e => { AI.gmaps = e.target.value.trim(); };
+$('#setMapEye').onclick = () => { const k = $('#setMapKey'); k.type = k.type === 'password' ? 'text' : 'password'; $('#setMapEye').textContent = k.type === 'password' ? '보기' : '숨기기'; };
 $('#setEye').onclick = () => { const k = $('#setKey'); k.type = k.type === 'password' ? 'text' : 'password'; $('#setEye').textContent = k.type === 'password' ? '보기' : '숨기기'; };
 $('#setForget').onclick = () => {
-  if (!confirm('저장된 API 키를 모두 지울까요? (모든 웹앱에서 지워집니다)')) return;
-  AI.keys = {}; saveAISettings(); renderSet(); applyAIAll();
+  if (!confirm('저장된 API 키(Google Maps 키 포함)를 모두 지울까요? (모든 웹앱에서 지워집니다)')) return;
+  AI.keys = {}; AI.gmaps = ''; saveAISettings(); renderSet(); applyAIAll();
 };
 $('#btnSet').onclick = () => { AI = loadAI(); setProv = AI.provider; renderSet(); setMsg(''); $('#setPicks').innerHTML = ''; setDlg.showModal(); };
 $('#setClose').onclick = () => setDlg.close();
